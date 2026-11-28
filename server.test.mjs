@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
+import { readFile } from "node:fs/promises"
 import { afterEach, test } from "node:test"
 import doctors from "./doctors.json" with { type: "json" }
 import { createAppServer } from "./server.mjs"
@@ -362,4 +363,45 @@ test("rate limit blocks excess submissions", async () => {
     const second = await app.post()
     assert.equal(first.status, 200)
     assert.equal(second.status, 429)
+})
+
+test("network failure is returned without accepting the appointment", async () => {
+    const app = await startServer({
+        fetchImpl: async () => {
+            throw new TypeError("network unavailable")
+        },
+    })
+
+    const response = await app.post()
+    assert.equal(response.status, 502)
+    assert.equal((await response.json()).ok, false)
+})
+
+test("Lead tracking is emitted only after a successful backend result", async () => {
+    const source = await readFile("AppointmentForm.tsx", "utf8")
+    const submitStart = source.indexOf("async function submit")
+    const submitEnd = source.indexOf("function requestAnother", submitStart)
+    const submitSource = source.slice(submitStart, submitEnd)
+
+    assert.equal((submitSource.match(/fbq\("track", "Lead"\)/g) || []).length, 1)
+    assert.equal((submitSource.match(/typeof window\.fbq === "function"/g) || []).length, 1)
+
+    const successCheck = submitSource.indexOf("if (!response.ok || !result.ok)")
+    const leadCall = submitSource.indexOf('window.fbq("track", "Lead")')
+    const successCardState = submitSource.indexOf('setSubmittedName(value("fullName"))')
+    const catchBlock = submitSource.indexOf("} catch (error)")
+
+    assert.ok(successCheck >= 0)
+    assert.ok(leadCall > successCheck)
+    assert.ok(successCardState > leadCall)
+    assert.ok(catchBlock > successCardState)
+})
+
+test("PageView Pixel initialization remains unchanged and unique", async () => {
+    const index = await readFile("index.html", "utf8")
+
+    assert.equal((index.match(/1874532550388756/g) || []).length, 1)
+    assert.equal((index.match(/fbq\('init', '1874532550388756'\)/g) || []).length, 1)
+    assert.equal((index.match(/fbq\('track', 'PageView'\)/g) || []).length, 1)
+    assert.equal((index.match(/connect\.facebook\.net\/en_US\/fbevents\.js/g) || []).length, 1)
 })

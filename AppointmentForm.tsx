@@ -1,6 +1,12 @@
 import * as React from "react"
 import doctors from "./doctors.json"
 
+declare global {
+    interface Window {
+        fbq?: (event: "track", eventName: "Lead" | "PageView") => void
+    }
+}
+
 export interface AppointmentFormProps {
     style?: React.CSSProperties
 }
@@ -210,6 +216,9 @@ export default function AppointmentForm({
                 )
             }
 
+            if (typeof window.fbq === "function") {
+                window.fbq("track", "Lead")
+            }
             setSubmittedName(value("fullName"))
             setStatus("")
         } catch (error) {
