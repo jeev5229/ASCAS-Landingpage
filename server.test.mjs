@@ -41,8 +41,11 @@ async function startServer({
     const { port } = server.address()
 
     return {
+        request(path, options = {}) {
+            return fetch(`http://127.0.0.1:${port}${path}`, options)
+        },
         post(body = validAppointment, idempotencyKey = randomUUID()) {
-            return fetch(`http://127.0.0.1:${port}/api/appointments`, {
+            return this.request("/api/appointments", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -377,31 +380,57 @@ test("network failure is returned without accepting the appointment", async () =
     assert.equal((await response.json()).ok, false)
 })
 
-test("Lead tracking is emitted only after a successful backend result", async () => {
-    const source = await readFile("AppointmentForm.tsx", "utf8")
-    const submitStart = source.indexOf("async function submit")
-    const submitEnd = source.indexOf("function requestAnother", submitStart)
-    const submitSource = source.slice(submitStart, submitEnd)
+test("GA4 initializes once from the configured ID only after opt-in", async () => {
+    const [analytics, index, envExample] = await Promise.all([
+        readFile("analytics.ts", "utf8"),
+        readFile("index.html", "utf8"),
+        readFile(".env.example", "utf8"),
+    ])
 
-    assert.equal((submitSource.match(/fbq\("track", "Lead"\)/g) || []).length, 1)
-    assert.equal((submitSource.match(/typeof window\.fbq === "function"/g) || []).length, 1)
+    assert.match(envExample, /^VITE_GA_MEASUREMENT_ID=G-XXXXXXXXXX$/m)
+    assert.match(analytics, /import\.meta\.env\.VITE_GA_MEASUREMENT_ID/)
+    assert.match(analytics, /measurementId !== "G-XXXXXXXXXX"/)
+    assert.match(analytics, /getAnalyticsConsent\(\) !== "granted"\) return false/)
+    assert.match(analytics, /send_page_view: false/)
+    assert.match(analytics, /allow_google_signals: false/)
+    assert.match(analytics, /allow_ad_personalization_signals: false/)
+    assert.match(analytics, /page_location: safePageLocation\(\)/)
+    assert.match(analytics, /let initialized = false/)
+    assert.match(analytics, /let pageViewSent = false/)
+    assert.equal((analytics.match(/"event", "page_view"/g) || []).length, 1)
+    assert.doesNotMatch(index, /fbq|connect\.facebook\.net|googletagmanager\.com/)
+    assert.doesNotMatch(analytics, /1874532550388756/)
+})
 
+test("GA4 click and lead events use only fixed non-identifying parameters", async () => {
+    const [analytics, main, form] = await Promise.all([
+        readFile("analytics.ts", "utf8"),
+        readFile("main.tsx", "utf8"),
+        readFile("AppointmentForm.tsx", "utf8"),
+    ])
+
+    assert.match(analytics, /sendEvent\("cta_click",\s*{\s*button_name: buttonName,\s*button_location: buttonLocation/)
+    assert.match(analytics, /sendEvent\("whatsapp_click", { button_location: buttonLocation }\)/)
+    assert.match(analytics, /sendEvent\("phone_call_click", { button_location: buttonLocation }\)/)
+    assert.match(analytics, /sendEvent\("generate_lead"\)/)
+    assert.match(main, /trackCTAClick\(\s*"Book Appointment",\s*"desktop_navigation"/)
+    assert.match(main, /trackCTAClick\(\s*"Book Appointment",\s*"mobile_navigation"/)
+    assert.match(main, /trackPhoneCallClick\("contact_section"\)/)
+    assert.match(main, /trackWhatsAppClick\(location\)/)
+    assert.match(main, /"wa\.me"/)
+
+    const submitStart = form.indexOf("async function submit")
+    const submitEnd = form.indexOf("function requestAnother", submitStart)
+    const submitSource = form.slice(submitStart, submitEnd)
     const successCheck = submitSource.indexOf("if (!response.ok || !result.ok)")
-    const leadCall = submitSource.indexOf('window.fbq("track", "Lead")')
-    const successCardState = submitSource.indexOf('setSubmittedName(value("fullName"))')
+    const leadCall = submitSource.indexOf("trackGenerateLead()")
     const catchBlock = submitSource.indexOf("} catch (error)")
 
     assert.ok(successCheck >= 0)
     assert.ok(leadCall > successCheck)
-    assert.ok(successCardState > leadCall)
-    assert.ok(catchBlock > successCardState)
-})
-
-test("PageView Pixel initialization remains unchanged and unique", async () => {
-    const index = await readFile("index.html", "utf8")
-
-    assert.equal((index.match(/1874532550388756/g) || []).length, 1)
-    assert.equal((index.match(/fbq\('init', '1874532550388756'\)/g) || []).length, 1)
-    assert.equal((index.match(/fbq\('track', 'PageView'\)/g) || []).length, 1)
-    assert.equal((index.match(/connect\.facebook\.net\/en_US\/fbevents\.js/g) || []).length, 1)
+    assert.ok(catchBlock > leadCall)
+    assert.equal((submitSource.match(/trackGenerateLead\(\)/g) || []).length, 1)
+    assert.match(submitSource, /trackedSubmissionKey\.current !== idempotencyKey\.current/)
+    assert.doesNotMatch(submitSource, /analytics:\s*getAnalyticsContext/)
+    assert.doesNotMatch(form, /fbq|patientName.*trackGenerateLead|mobile.*trackGenerateLead/)
 })

@@ -1,11 +1,6 @@
 import * as React from "react"
 import doctors from "./doctors.json"
-
-declare global {
-    interface Window {
-        fbq?: (event: "track", eventName: "Lead" | "PageView") => void
-    }
-}
+import { trackGenerateLead } from "./analytics"
 
 export interface AppointmentFormProps {
     style?: React.CSSProperties
@@ -35,6 +30,7 @@ export default function AppointmentForm({
     const appointmentDateRef = React.useRef<HTMLInputElement>(null)
     const submissionLock = React.useRef(false)
     const idempotencyKey = React.useRef<string | null>(null)
+    const trackedSubmissionKey = React.useRef<string | null>(null)
     const dateDisplay = dateValue
         ? `${dateValue.slice(8, 10)}-${dateValue.slice(5, 7)}-${dateValue.slice(0, 4)}`
         : "DD-MM-YYYY"
@@ -216,8 +212,12 @@ export default function AppointmentForm({
                 )
             }
 
-            if (typeof window.fbq === "function") {
-                window.fbq("track", "Lead")
+            if (
+                idempotencyKey.current &&
+                trackedSubmissionKey.current !== idempotencyKey.current
+            ) {
+                trackedSubmissionKey.current = idempotencyKey.current
+                trackGenerateLead()
             }
             setSubmittedName(value("fullName"))
             setStatus("")

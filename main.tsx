@@ -1,6 +1,17 @@
 import * as React from "react"
 import { createRoot } from "react-dom/client"
 import AppointmentForm from "./AppointmentForm"
+import {
+    getAnalyticsConsent,
+    initializeGA4,
+    isGA4Configured,
+    saveAnalyticsConsent,
+    trackCTAClick,
+    trackPhoneCallClick,
+    trackWhatsAppClick,
+    type AnalyticsConsent,
+    type WhatsAppButtonLocation,
+} from "./analytics"
 import "./site.css"
 
 type IconName =
@@ -119,9 +130,55 @@ const clinicWebsite = "https://www.ascasclinic.com/"
 
 function App() {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false)
+    const [analyticsConsent, setAnalyticsConsent] =
+        React.useState<AnalyticsConsent>(getAnalyticsConsent)
+    const [showAnalyticsSettings, setShowAnalyticsSettings] =
+        React.useState(
+            () => isGA4Configured && getAnalyticsConsent() === "unset"
+        )
     const mobileMenuButtonRef = React.useRef<HTMLButtonElement>(null)
     const mobileDrawerRef = React.useRef<HTMLDivElement>(null)
     const shouldRestoreMenuFocus = React.useRef(true)
+
+    React.useEffect(() => {
+        if (analyticsConsent === "granted") initializeGA4()
+    }, [analyticsConsent])
+
+    React.useEffect(() => {
+        const handleWhatsAppClick = (event: MouseEvent) => {
+            if (!(event.target instanceof Element)) return
+            const link = event.target.closest<HTMLAnchorElement>("a[href]")
+            if (
+                !link ||
+                link.protocol !== "https:" ||
+                ![
+                    "wa.me",
+                    "api.whatsapp.com",
+                    "web.whatsapp.com",
+                    "www.whatsapp.com",
+                ].includes(link.hostname.toLowerCase())
+            ) {
+                return
+            }
+
+            const location: WhatsAppButtonLocation = link.closest("header")
+                ? "header"
+                : link.closest("footer")
+                  ? "footer"
+                  : "content"
+            trackWhatsAppClick(location)
+        }
+
+        document.addEventListener("click", handleWhatsAppClick)
+        return () =>
+            document.removeEventListener("click", handleWhatsAppClick)
+    }, [])
+
+    function chooseAnalyticsConsent(consent: Exclude<AnalyticsConsent, "unset">) {
+        saveAnalyticsConsent(consent)
+        setAnalyticsConsent(consent)
+        setShowAnalyticsSettings(false)
+    }
 
     React.useEffect(() => {
         if (!isMobileMenuOpen) return
@@ -234,7 +291,16 @@ function App() {
                 <nav className="site-nav" aria-label="Main navigation">
                     <a href="#why-ascas">Our Services</a>
                     <a href="#contact">Contact</a>
-                    <a className="nav-appointment" href="#appointment">
+                    <a
+                        className="nav-appointment"
+                        href="#appointment"
+                        onClick={() =>
+                            trackCTAClick(
+                                "Book Appointment",
+                                "desktop_navigation"
+                            )
+                        }
+                    >
                         Book Appointment
                     </a>
                 </nav>
@@ -395,7 +461,13 @@ function App() {
                                 <Icon name="phone" />
                             </span>
                             <p className="contact-label">CALL OUR CARE TEAM</p>
-                            <a className="contact-value" href={clinicPhoneHref}>
+                            <a
+                                className="contact-value"
+                                href={clinicPhoneHref}
+                                onClick={() =>
+                                    trackPhoneCallClick("contact_section")
+                                }
+                            >
                                 {clinicPhone}
                             </a>
                         </article>
@@ -478,9 +550,49 @@ function App() {
                 </div>
                 <div className="footer-bottom">
                     <span>© 2026 ASCAS. All rights reserved.</span>
+                    {isGA4Configured && (
+                        <button
+                            className="analytics-preferences-button"
+                            type="button"
+                            onClick={() => setShowAnalyticsSettings(true)}
+                        >
+                            Analytics preferences
+                        </button>
+                    )}
                     <a href="#top">Back to top ↑</a>
                 </div>
             </footer>
+
+            {isGA4Configured && showAnalyticsSettings && (
+                <section
+                    className="analytics-consent-banner"
+                    aria-label="Optional analytics preferences"
+                >
+                    <div>
+                        <strong>Optional analytics</strong>
+                        <p>
+                            Allow Google Analytics to measure visits and button
+                            activity? Appointment details are never sent.
+                        </p>
+                    </div>
+                    <div className="analytics-consent-actions">
+                        <button
+                            className="analytics-consent-reject"
+                            type="button"
+                            onClick={() => chooseAnalyticsConsent("denied")}
+                        >
+                            Decline
+                        </button>
+                        <button
+                            className="analytics-consent-accept"
+                            type="button"
+                            onClick={() => chooseAnalyticsConsent("granted")}
+                        >
+                            Allow analytics
+                        </button>
+                    </div>
+                </section>
+            )}
 
             {isMobileMenuOpen && (
                 <div
@@ -535,7 +647,13 @@ function App() {
                             <a
                                 className="mobile-drawer-appointment"
                                 href="#appointment"
-                                onClick={() => closeMobileMenu()}
+                                onClick={() => {
+                                    trackCTAClick(
+                                        "Book Appointment",
+                                        "mobile_navigation"
+                                    )
+                                    closeMobileMenu()
+                                }}
                             >
                                 Book Appointment
                             </a>
