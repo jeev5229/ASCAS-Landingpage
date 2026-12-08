@@ -2,10 +2,14 @@ import * as React from "react"
 import { createRoot } from "react-dom/client"
 import AppointmentForm from "./AppointmentForm"
 import {
+    getAnalyticsConsent,
     initializeGA4,
+    isGA4Configured,
+    saveAnalyticsConsent,
     trackCTAClick,
     trackPhoneCallClick,
     trackWhatsAppClick,
+    type AnalyticsConsent,
     type WhatsAppButtonLocation,
 } from "./analytics"
 import "./site.css"
@@ -126,13 +130,19 @@ const clinicWebsite = "https://www.ascasclinic.com/"
 
 function App() {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false)
+    const [analyticsConsent, setAnalyticsConsent] =
+        React.useState<AnalyticsConsent>(getAnalyticsConsent)
+    const [showAnalyticsSettings, setShowAnalyticsSettings] =
+        React.useState(
+            () => isGA4Configured && getAnalyticsConsent() === "unset"
+        )
     const mobileMenuButtonRef = React.useRef<HTMLButtonElement>(null)
     const mobileDrawerRef = React.useRef<HTMLDivElement>(null)
     const shouldRestoreMenuFocus = React.useRef(true)
 
     React.useEffect(() => {
-        initializeGA4()
-    }, [])
+        if (analyticsConsent === "granted") initializeGA4()
+    }, [analyticsConsent])
 
     React.useEffect(() => {
         const handleWhatsAppClick = (event: MouseEvent) => {
@@ -163,6 +173,12 @@ function App() {
         return () =>
             document.removeEventListener("click", handleWhatsAppClick)
     }, [])
+
+    function chooseAnalyticsConsent(consent: Exclude<AnalyticsConsent, "unset">) {
+        saveAnalyticsConsent(consent)
+        setAnalyticsConsent(consent)
+        setShowAnalyticsSettings(false)
+    }
 
     React.useEffect(() => {
         if (!isMobileMenuOpen) return
@@ -301,120 +317,96 @@ function App() {
                         setIsMobileMenuOpen(true)
                     }}
                 >
-                    <span />
-                    <span />
-                    <span />
+                    <svg
+                        aria-hidden="true"
+                        focusable="false"
+                        viewBox="0 0 24 24"
+                    >
+                        <path d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
                 </button>
             </header>
 
             <main>
-                <section className="hero-section">
-                    <div className="hero-content">
-                        <p className="eyebrow">COMPASSIONATE SPECIALITY CARE</p>
-                        <h1>Personalised Care. A Healthier You.</h1>
-                        <p className="hero-description">
-                            Expert fertility, women&apos;s health and speciality
-                            care, guided by experienced doctors and a
-                            compassionate team.
-                        </p>
-                        <a
-                            className="primary-button"
-                            href="#appointment"
-                            onClick={() =>
-                                trackCTAClick(
-                                    "Book Appointment",
-                                    "desktop_navigation"
-                                )
-                            }
+                <section className="hero-section" id="booking">
+                    <div className="hero-grid">
+                        <div className="hero-copy">
+                            <p className="eyebrow">
+                                GOOD HEALTH BEGINS WITH A CONVERSATION
+                            </p>
+                            <h1>Start Your Parenthood with ASCAS.</h1>
+                            <p className="hero-lead">
+                                Expert Medical Care Begins With a Conversation.
+                            </p>
+                            <p className="hero-description">
+                                Take the first step towards your parenthood journey,
+                                then schedule your consultation with our experienced
+                                fertility specialist{" "}
+                                <strong className="specialist-name">
+                                    Dr. Aishwarya Parthasarathy
+                                </strong>{" "}
+                                and receive personalized guidance.
+                            </p>
+
+                            <aside className="offer-card" aria-labelledby="offer-title">
+                                <div className="offer-topline">
+                                    <span className="offer-mark" aria-hidden="true">
+                                        <span />
+                                        <span />
+                                    </span>
+                                    <p>A HEALTHIER START, ON US</p>
+                                </div>
+                                <h2 id="offer-title">
+                                    YOUR FIRST CONSULTATION
+                                    <span>IS FREE!</span>
+                                </h2>
+                                <p className="offer-description">
+                                    Enjoy a complimentary consultation for your
+                                    first visit. This offer applies to the first
+                                    consultation only.
+                                </p>
+                                <p className="offer-signoff">
+                                    Thoughtful guidance. Personalised attention.
+                                    Care that starts with you.
+                                </p>
+                            </aside>
+
+                            <a className="text-cta" href="#why-ascas">
+                                Our services built for you.
+                                <Icon name="arrow" />
+                            </a>
+                        </div>
+
+                        <section
+                            className="appointment-card"
+                            id="appointment"
+                            aria-labelledby="appointment-title"
                         >
-                            Book an Appointment
-                            <Icon name="arrow" />
-                        </a>
-                    </div>
-                    <div className="hero-image">
-                        <img
-                            src="/ascas-clinic.jpg"
-                            alt="ASCAS clinic reception"
-                        />
+                            <div className="appointment-card-heading">
+                                <p className="eyebrow">WE’RE READY TO LISTEN</p>
+                                <h2 id="appointment-title">
+                                    Book Your Appointment
+                                </h2>
+                                <p>
+                                    Fill in your details and our reception team
+                                    will contact you.
+                                </p>
+                            </div>
+                            <AppointmentForm />
+                        </section>
                     </div>
                 </section>
 
                 <section
-                    className="why-section content-section"
+                    className="benefits-section content-section"
                     id="why-ascas"
-                    aria-labelledby="why-title"
+                    aria-labelledby="benefits-title"
                 >
                     <div className="section-heading">
-                        <p className="eyebrow">WHY CHOOSE ASCAS</p>
-                        <h2 id="why-title">Care that puts you first.</h2>
+                        <h2 id="benefits-title">Our Services Built for You</h2>
                     </div>
 
-                    <div className="feature-grid">
-                        <article className="feature-card">
-                            <span className="icon-tile">
-                                <Icon name="doctor" />
-                            </span>
-                            <h3>Experienced Specialists</h3>
-                            <p>
-                                Personalised treatment guided by experienced
-                                specialists and a dedicated care team.
-                            </p>
-                        </article>
-
-                        <article className="feature-card">
-                            <span className="icon-tile">
-                                <Icon name="care" />
-                            </span>
-                            <h3>Compassionate Care</h3>
-                            <p>
-                                Supportive care that respects every patient&apos;s
-                                needs, comfort and individual journey.
-                            </p>
-                        </article>
-
-                        <article className="feature-card">
-                            <span className="icon-tile">
-                                <Icon name="support" />
-                            </span>
-                            <h3>Modern Facilities</h3>
-                            <p>
-                                Thoughtful clinical services supported by
-                                modern facilities and diagnostic capabilities.
-                            </p>
-                        </article>
-                    </div>
-                </section>
-
-                <section
-                    className="appointment-section content-section"
-                    id="appointment"
-                    aria-labelledby="appointment-title"
-                >
-                    <div className="appointment-copy">
-                        <p className="eyebrow">LET&apos;S TAKE THE NEXT STEP</p>
-                        <h2 id="appointment-title">
-                            Schedule your consultation.
-                        </h2>
-                        <p>
-                            Share your contact details and our team will get
-                            back to you to help arrange your appointment.
-                        </p>
-                    </div>
-                    <div className="appointment-form-container">
-                        <AppointmentForm />
-                    </div>
-                </section>
-
-                <section
-                    className="services-section content-section"
-                    aria-labelledby="services-title"
-                >
-                    <div className="section-heading">
-                        <p className="eyebrow">OUR SPECIALITIES</p>
-                        <h2 id="services-title">Comprehensive care at ASCAS.</h2>
-                    </div>
-
-                    <div className="services-grid">
+                    <div className="service-grid">
                         <article className="service-card">
                             <h3>Fertility &amp; Assisted Conception</h3>
                             <ul>
@@ -558,9 +550,49 @@ function App() {
                 </div>
                 <div className="footer-bottom">
                     <span>© 2026 ASCAS. All rights reserved.</span>
+                    {isGA4Configured && (
+                        <button
+                            className="analytics-preferences-button"
+                            type="button"
+                            onClick={() => setShowAnalyticsSettings(true)}
+                        >
+                            Analytics preferences
+                        </button>
+                    )}
                     <a href="#top">Back to top ↑</a>
                 </div>
             </footer>
+
+            {isGA4Configured && showAnalyticsSettings && (
+                <section
+                    className="analytics-consent-banner"
+                    aria-label="Optional analytics preferences"
+                >
+                    <div>
+                        <strong>Optional analytics</strong>
+                        <p>
+                            Allow Google Analytics to measure visits and button
+                            activity? Appointment details are never sent.
+                        </p>
+                    </div>
+                    <div className="analytics-consent-actions">
+                        <button
+                            className="analytics-consent-reject"
+                            type="button"
+                            onClick={() => chooseAnalyticsConsent("denied")}
+                        >
+                            Decline
+                        </button>
+                        <button
+                            className="analytics-consent-accept"
+                            type="button"
+                            onClick={() => chooseAnalyticsConsent("granted")}
+                        >
+                            Allow analytics
+                        </button>
+                    </div>
+                </section>
+            )}
 
             {isMobileMenuOpen && (
                 <div
