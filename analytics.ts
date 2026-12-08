@@ -3,7 +3,7 @@ export type WhatsAppButtonLocation = "header" | "content" | "footer"
 
 declare global {
     interface Window {
-        dataLayer?: unknown[][]
+        dataLayer?: IArguments[]
         gtag?: (...args: unknown[]) => void
     }
 }
@@ -56,9 +56,9 @@ export function initializeGA4() {
 
     if (!initialized) {
         window.dataLayer = window.dataLayer || []
-        window.gtag = (...args: unknown[]) => {
-            window.dataLayer?.push(args)
-        }
+        window.gtag = function () {
+            window.dataLayer?.push(arguments)
+       }   
         window.gtag("js", new Date())
         window.gtag("consent", "default", {
             analytics_storage: "granted",
