@@ -380,23 +380,28 @@ test("network failure is returned without accepting the appointment", async () =
     assert.equal((await response.json()).ok, false)
 })
 
-test("Meta Pixel initializes once only after tracking consent", async () => {
-    const [analytics, main, envExample, readme] = await Promise.all([
+test("Meta Pixel initializes once automatically on page load", async () => {
+    const [analytics, main, readme, css] = await Promise.all([
         readFile("analytics.ts", "utf8"),
         readFile("main.tsx", "utf8"),
-        readFile(".env.example", "utf8"),
         readFile("README.md", "utf8"),
+        readFile("site.css", "utf8"),
     ])
 
     assert.match(analytics, /const pixelId = "1874532550388756"/)
     assert.match(analytics, /connect\.facebook\.net\/en_US\/fbevents\.js/)
-    assert.match(analytics, /getMetaPixelConsent\(\) !== "granted"\) return false/)
     assert.match(analytics, /let initialized = false/)
     assert.match(analytics, /let pageViewSent = false/)
     assert.equal((analytics.match(/"track", "PageView"/g) || []).length, 1)
-    assert.doesNotMatch(envExample, /Measurement ID/)
-    assert.match(main, /Tracking preferences/)
+    assert.match(main, /initializeMetaPixel\(\)\s*\}, \[\]\)/)
+    assert.doesNotMatch(analytics, /Consent|localStorage/)
+    assert.doesNotMatch(main, /Tracking preferences|trackingConsent|Optional tracking/)
+    assert.doesNotMatch(css, /meta-pixel-consent|meta-pixel-preferences/)
+    assert.match(main, /footer-tracking-disclosure/)
+    assert.match(main, /Meta Pixel measures visits and interactions/)
     assert.match(readme, /Meta Pixel ID `1874532550388756`/)
+    assert.match(readme, /automatically loads Meta Pixel/)
+    assert.match(readme, /published clinic privacy notice/)
 })
 
 test("Meta Pixel events contain no event parameters or WhatsApp tracking", async () => {

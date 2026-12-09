@@ -1041,6 +1041,7 @@ a.contact-value.email-value:active {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 20px;
     padding-top: 16px;
     border-top: 1px solid rgba(255, 255, 255, 0.16);
@@ -1053,10 +1054,13 @@ a.contact-value.email-value:active {
     font-weight: 600;
 }
 
-.footer-privacy-actions {
-    display: flex;
-    align-items: center;
-    gap: 18px;
+.footer-tracking-disclosure {
+    flex: 1 1 540px;
+    margin: 0;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 11px;
+    line-height: 1.45;
+    text-align: center;
 }
 
 .footer-credit {
@@ -1469,90 +1473,5 @@ a.contact-value.email-value:active {
         transition-duration: 0.01ms !important;
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
-    }
-}
-
-.meta-pixel-preferences-button {
-    padding: 0;
-    border: 0;
-    color: #f4b77a;
-    background: transparent;
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.meta-pixel-consent-banner {
-    position: fixed;
-    z-index: 20;
-    right: 20px;
-    bottom: 20px;
-    left: 20px;
-    width: min(100% - 40px, 760px);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    margin-inline: auto;
-    padding: 18px 20px;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    color: var(--primary-text);
-    background: var(--white);
-    box-shadow: 0 8px 30px rgba(84, 32, 51, 0.18);
-}
-
-.meta-pixel-consent-banner strong {
-    color: var(--deep-burgundy);
-    font-size: 14px;
-}
-
-.meta-pixel-consent-banner p {
-    margin: 5px 0 0;
-    color: var(--secondary-text);
-    font-size: 12px;
-    line-height: 1.5;
-}
-
-.meta-pixel-consent-actions {
-    display: flex;
-    flex-shrink: 0;
-    gap: 8px;
-}
-
-.meta-pixel-consent-actions button {
-    min-height: 38px;
-    padding: 0 12px;
-    border: 1px solid var(--burgundy);
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.meta-pixel-consent-reject {
-    color: var(--burgundy);
-    background: var(--white);
-}
-
-.meta-pixel-consent-accept {
-    color: var(--white);
-    background: var(--burgundy);
-}
-
-@media (max-width: 600px) {
-    .meta-pixel-consent-banner {
-        right: 10px;
-        bottom: 10px;
-        left: 10px;
-        width: auto;
-        align-items: stretch;
-        flex-direction: column;
-        gap: 14px;
-        padding: 16px;
-    }
-
-    .meta-pixel-consent-actions button {
-        flex: 1;
     }
 }

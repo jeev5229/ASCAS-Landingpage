@@ -2,12 +2,9 @@ import * as React from "react"
 import { createRoot } from "react-dom/client"
 import AppointmentForm from "./AppointmentForm"
 import {
-    getMetaPixelConsent,
     initializeMetaPixel,
-    setMetaPixelConsent,
     trackCTAClick,
     trackPhoneCallClick,
-    type MetaPixelConsent,
 } from "./analytics"
 import "./site.css"
 
@@ -127,17 +124,13 @@ const clinicWebsite = "https://www.ascasclinic.com/"
 
 function App() {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false)
-    const [trackingConsent, setTrackingConsent] =
-        React.useState<MetaPixelConsent | null>(getMetaPixelConsent)
-    const [showTrackingPreferences, setShowTrackingPreferences] =
-        React.useState(false)
     const mobileMenuButtonRef = React.useRef<HTMLButtonElement>(null)
     const mobileDrawerRef = React.useRef<HTMLDivElement>(null)
     const shouldRestoreMenuFocus = React.useRef(true)
 
     React.useEffect(() => {
-        if (trackingConsent === "granted") initializeMetaPixel()
-    }, [trackingConsent])
+        initializeMetaPixel()
+    }, [])
 
     React.useEffect(() => {
         const handlePhoneCallClick = (event: MouseEvent) => {
@@ -150,12 +143,6 @@ function App() {
         return () =>
             document.removeEventListener("click", handlePhoneCallClick)
     }, [])
-
-    function chooseTrackingConsent(consent: MetaPixelConsent) {
-        setMetaPixelConsent(consent)
-        setTrackingConsent(consent)
-        setShowTrackingPreferences(false)
-    }
 
     React.useEffect(() => {
         if (!isMobileMenuOpen) return
@@ -519,52 +506,14 @@ function App() {
                 </div>
                 <div className="footer-bottom">
                     <span>© 2026 ASCAS. All rights reserved.</span>
-                    <div className="footer-privacy-actions">
-                        <button
-                            className="meta-pixel-preferences-button"
-                            type="button"
-                            onClick={() => setShowTrackingPreferences(true)}
-                        >
-                            Tracking preferences
-                        </button>
-                        <a href="#top">Back to top ↑</a>
-                    </div>
+                    <p className="footer-tracking-disclosure">
+                        Meta Pixel measures visits and interactions. Meta may
+                        receive standard browser and page metadata; no
+                        appointment details are sent as event parameters.
+                    </p>
+                    <a href="#top">Back to top ↑</a>
                 </div>
             </footer>
-
-            {(trackingConsent === null || showTrackingPreferences) && (
-                <section
-                    className="meta-pixel-consent-banner"
-                    aria-label="Tracking preferences"
-                    aria-live="polite"
-                >
-                    <div>
-                        <strong>Optional tracking</strong>
-                        <p>
-                            Allow Meta Pixel to measure page visits, appointment
-                            button clicks, phone link clicks, and successful
-                            enquiries. No appointment or contact details are
-                            sent to Meta.
-                        </p>
-                    </div>
-                    <div className="meta-pixel-consent-actions">
-                        <button
-                            className="meta-pixel-consent-reject"
-                            type="button"
-                            onClick={() => chooseTrackingConsent("denied")}
-                        >
-                            Decline
-                        </button>
-                        <button
-                            className="meta-pixel-consent-accept"
-                            type="button"
-                            onClick={() => chooseTrackingConsent("granted")}
-                        >
-                            Allow
-                        </button>
-                    </div>
-                </section>
-            )}
 
             {isMobileMenuOpen && (
                 <div

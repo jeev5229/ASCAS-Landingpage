@@ -1,5 +1,4 @@
 const pixelId = "1874532550388756"
-const consentStorageKey = "ascas-meta-pixel-consent"
 
 type MetaPixelFunction = ((...args: string[]) => void) & {
     callMethod?: (...args: string[]) => void
@@ -16,24 +15,10 @@ declare global {
     }
 }
 
-export type MetaPixelConsent = "granted" | "denied"
-
 let initialized = false
 let pageViewSent = false
 
-export function getMetaPixelConsent(): MetaPixelConsent | null {
-    const consent = window.localStorage.getItem(consentStorageKey)
-    return consent === "granted" || consent === "denied" ? consent : null
-}
-
-export function setMetaPixelConsent(consent: MetaPixelConsent) {
-    window.localStorage.setItem(consentStorageKey, consent)
-    if (consent === "granted") initializeMetaPixel()
-}
-
 export function initializeMetaPixel() {
-    if (getMetaPixelConsent() !== "granted") return false
-
     if (!initialized) {
         const pixel = function (...args: string[]) {
             pixel.queue.push(args)
@@ -65,7 +50,7 @@ export function initializeMetaPixel() {
 }
 
 function sendEvent(command: "track" | "trackCustom", eventName: string) {
-    if (getMetaPixelConsent() !== "granted" || !initialized) return
+    if (!initialized) return
     window.fbq?.(command, eventName)
 }
 

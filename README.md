@@ -100,13 +100,11 @@ The API tests stub the AiSensy request and do not send real messages.
 
 ## Meta Pixel
 
-The site uses Meta Pixel ID `1874532550388756`. The Pixel is not loaded and no
-tracking events are sent unless a visitor explicitly allows optional tracking
-in the consent banner. Visitors can change this choice later using the
-**Tracking preferences** link in the footer. The choice is stored in the
-browser's local storage.
+The site automatically loads Meta Pixel ID `1874532550388756` on each page
+load. The footer discloses Meta tracking and standard browser/page metadata.
+The clinic's published privacy notice should also describe Meta's processing.
 
-Tracked events after consent:
+Tracked events:
 
 - `PageView`, once per page load.
 - `CTAButtonClick` when a desktop or mobile **Book Appointment** link is
@@ -116,7 +114,7 @@ Tracked events after consent:
   most once for that successful submission.
 
 No WhatsApp button or link is present, and no WhatsApp event is sent. No event
-parameters or appointment/contact details are sent to Meta. Review applicable
-privacy requirements and the clinic’s privacy notice before enabling tracking
-for production visitors. Use Meta Events Manager **Test Events** or Meta Pixel
-Helper to verify events after accepting tracking consent.
+parameters or patient/appointment details are sent to Meta. Meta Pixel may
+process standard browser, device, and page metadata as part of its requests.
+Update the published clinic privacy notice accordingly before deployment. Use
+Meta Events Manager **Test Events** or Meta Pixel Helper to verify events.
