@@ -2,11 +2,12 @@ import * as React from "react"
 import { createRoot } from "react-dom/client"
 import AppointmentForm from "./AppointmentForm"
 import {
-    initializeGA4,
+    getMetaPixelConsent,
+    initializeMetaPixel,
+    setMetaPixelConsent,
     trackCTAClick,
     trackPhoneCallClick,
-    trackWhatsAppClick,
-    type WhatsAppButtonLocation,
+    type MetaPixelConsent,
 } from "./analytics"
 import "./site.css"
 
@@ -126,43 +127,35 @@ const clinicWebsite = "https://www.ascasclinic.com/"
 
 function App() {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false)
+    const [trackingConsent, setTrackingConsent] =
+        React.useState<MetaPixelConsent | null>(getMetaPixelConsent)
+    const [showTrackingPreferences, setShowTrackingPreferences] =
+        React.useState(false)
     const mobileMenuButtonRef = React.useRef<HTMLButtonElement>(null)
     const mobileDrawerRef = React.useRef<HTMLDivElement>(null)
     const shouldRestoreMenuFocus = React.useRef(true)
 
     React.useEffect(() => {
-        initializeGA4()
-    }, [])
+        if (trackingConsent === "granted") initializeMetaPixel()
+    }, [trackingConsent])
 
     React.useEffect(() => {
-        const handleWhatsAppClick = (event: MouseEvent) => {
+        const handlePhoneCallClick = (event: MouseEvent) => {
             if (!(event.target instanceof Element)) return
             const link = event.target.closest<HTMLAnchorElement>("a[href]")
-            if (
-                !link ||
-                link.protocol !== "https:" ||
-                ![
-                    "wa.me",
-                    "api.whatsapp.com",
-                    "web.whatsapp.com",
-                    "www.whatsapp.com",
-                ].includes(link.hostname.toLowerCase())
-            ) {
-                return
-            }
-
-            const location: WhatsAppButtonLocation = link.closest("header")
-                ? "header"
-                : link.closest("footer")
-                  ? "footer"
-                  : "content"
-            trackWhatsAppClick(location)
+            if (link?.protocol === "tel:") trackPhoneCallClick()
         }
 
-        document.addEventListener("click", handleWhatsAppClick)
+        document.addEventListener("click", handlePhoneCallClick)
         return () =>
-            document.removeEventListener("click", handleWhatsAppClick)
+            document.removeEventListener("click", handlePhoneCallClick)
     }, [])
+
+    function chooseTrackingConsent(consent: MetaPixelConsent) {
+        setMetaPixelConsent(consent)
+        setTrackingConsent(consent)
+        setShowTrackingPreferences(false)
+    }
 
     React.useEffect(() => {
         if (!isMobileMenuOpen) return
@@ -278,12 +271,7 @@ function App() {
                     <a
                         className="nav-appointment"
                         href="#appointment"
-                        onClick={() =>
-                            trackCTAClick(
-                                "Book Appointment",
-                                "desktop_navigation"
-                            )
-                        }
+                        onClick={trackCTAClick}
                     >
                         Book Appointment
                     </a>
@@ -448,9 +436,6 @@ function App() {
                             <a
                                 className="contact-value"
                                 href={clinicPhoneHref}
-                                onClick={() =>
-                                    trackPhoneCallClick("contact_section")
-                                }
                             >
                                 {clinicPhone}
                             </a>
@@ -534,9 +519,52 @@ function App() {
                 </div>
                 <div className="footer-bottom">
                     <span>© 2026 ASCAS. All rights reserved.</span>
-                    <a href="#top">Back to top ↑</a>
+                    <div className="footer-privacy-actions">
+                        <button
+                            className="meta-pixel-preferences-button"
+                            type="button"
+                            onClick={() => setShowTrackingPreferences(true)}
+                        >
+                            Tracking preferences
+                        </button>
+                        <a href="#top">Back to top ↑</a>
+                    </div>
                 </div>
             </footer>
+
+            {(trackingConsent === null || showTrackingPreferences) && (
+                <section
+                    className="meta-pixel-consent-banner"
+                    aria-label="Tracking preferences"
+                    aria-live="polite"
+                >
+                    <div>
+                        <strong>Optional tracking</strong>
+                        <p>
+                            Allow Meta Pixel to measure page visits, appointment
+                            button clicks, phone link clicks, and successful
+                            enquiries. No appointment or contact details are
+                            sent to Meta.
+                        </p>
+                    </div>
+                    <div className="meta-pixel-consent-actions">
+                        <button
+                            className="meta-pixel-consent-reject"
+                            type="button"
+                            onClick={() => chooseTrackingConsent("denied")}
+                        >
+                            Decline
+                        </button>
+                        <button
+                            className="meta-pixel-consent-accept"
+                            type="button"
+                            onClick={() => chooseTrackingConsent("granted")}
+                        >
+                            Allow
+                        </button>
+                    </div>
+                </section>
+            )}
 
             {isMobileMenuOpen && (
                 <div
@@ -592,10 +620,7 @@ function App() {
                                 className="mobile-drawer-appointment"
                                 href="#appointment"
                                 onClick={() => {
-                                    trackCTAClick(
-                                        "Book Appointment",
-                                        "mobile_navigation"
-                                    )
+                                    trackCTAClick()
                                     closeMobileMenu()
                                 }}
                             >

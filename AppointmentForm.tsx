@@ -1,6 +1,6 @@
 import * as React from "react"
 import doctors from "./doctors.json"
-import { trackGenerateLead } from "./analytics"
+import { trackLead } from "./analytics"
 
 export interface AppointmentFormProps {
     style?: React.CSSProperties
@@ -217,7 +217,7 @@ export default function AppointmentForm({
                 trackedSubmissionKey.current !== idempotencyKey.current
             ) {
                 trackedSubmissionKey.current = idempotencyKey.current
-                trackGenerateLead()
+                trackLead()
             }
             setSubmittedName(value("fullName"))
             setStatus("")

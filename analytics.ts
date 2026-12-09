@@ -1,110 +1,82 @@
+const pixelId = "1874532550388756"
+const consentStorageKey = "ascas-meta-pixel-consent"
 
-export type WhatsAppButtonLocation = "header" | "content" | "footer"
+type MetaPixelFunction = ((...args: string[]) => void) & {
+    callMethod?: (...args: string[]) => void
+    queue: string[][]
+    push: (...args: string[]) => void
+    loaded: boolean
+    version: string
+}
 
 declare global {
     interface Window {
-        dataLayer?: IArguments[]
-        gtag?: (...args: unknown[]) => void
+        fbq?: MetaPixelFunction
+        _fbq?: MetaPixelFunction
     }
 }
 
-const measurementId = import.meta.env.VITE_GA_MEASUREMENT_ID?.trim() || ""
-
-const isValidMeasurementId =
-    /^G-[A-Z0-9]{10}$/.test(measurementId) &&
-    measurementId !== "G-XXXXXXXXXX"
+export type MetaPixelConsent = "granted" | "denied"
 
 let initialized = false
 let pageViewSent = false
 
-export const isGA4Configured = isValidMeasurementId
-
-function safePageLocation() {
-    return `${window.location.origin}/`
+export function getMetaPixelConsent(): MetaPixelConsent | null {
+    const consent = window.localStorage.getItem(consentStorageKey)
+    return consent === "granted" || consent === "denied" ? consent : null
 }
 
-export function initializeGA4() {
-    if (!isGA4Configured) return false
+export function setMetaPixelConsent(consent: MetaPixelConsent) {
+    window.localStorage.setItem(consentStorageKey, consent)
+    if (consent === "granted") initializeMetaPixel()
+}
+
+export function initializeMetaPixel() {
+    if (getMetaPixelConsent() !== "granted") return false
 
     if (!initialized) {
-        window.dataLayer = window.dataLayer || []
+        const pixel = function (...args: string[]) {
+            pixel.queue.push(args)
+        } as MetaPixelFunction
+        pixel.queue = []
+        pixel.push = pixel
+        pixel.loaded = true
+        pixel.version = "2.0"
 
-        window.gtag = function () {
-            window.dataLayer?.push(arguments)
-        }
-
-        window.gtag("js", new Date())
-
-        window.gtag("consent", "default", {
-            analytics_storage: "granted",
-            ad_storage: "denied",
-            ad_user_data: "denied",
-            ad_personalization: "denied",
-        })
-
-        window.gtag("config", measurementId, {
-            send_page_view: false,
-            allow_google_signals: false,
-            allow_ad_personalization_signals: false,
-            page_location: safePageLocation(),
-            page_referrer: "",
-            page_title: "ASCAS website",
-        })
+        window.fbq = pixel
+        window._fbq = pixel
 
         const script = document.createElement("script")
         script.async = true
-        script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`
-        script.dataset.ga4 = "true"
+        script.src = "https://connect.facebook.net/en_US/fbevents.js"
+        script.dataset.metaPixel = "true"
         document.head.appendChild(script)
 
+        pixel("init", pixelId)
         initialized = true
     }
 
     if (!pageViewSent) {
-        window.gtag?.("event", "page_view", {
-            page_location: safePageLocation(),
-            page_title: "ASCAS website",
-        })
-
+        window.fbq?.("track", "PageView")
         pageViewSent = true
     }
 
     return true
 }
 
-function sendEvent(
-    eventName: string,
-    parameters: Record<string, string> = {}
-) {
-    if (!initialized) return
-
-    window.gtag?.("event", eventName, parameters)
+function sendEvent(command: "track" | "trackCustom", eventName: string) {
+    if (getMetaPixelConsent() !== "granted" || !initialized) return
+    window.fbq?.(command, eventName)
 }
 
-export function trackCTAClick(
-    buttonName: "Book Appointment",
-    buttonLocation: "desktop_navigation" | "mobile_navigation"
-) {
-    sendEvent("cta_click", {
-        button_name: buttonName,
-        button_location: buttonLocation,
-    })
+export function trackCTAClick() {
+    sendEvent("trackCustom", "CTAButtonClick")
 }
 
-export function trackPhoneCallClick(
-    buttonLocation: "contact_section"
-) {
-    sendEvent("phone_call_click", {
-        button_location: buttonLocation,
-    })
+export function trackPhoneCallClick() {
+    sendEvent("trackCustom", "PhoneCallClick")
 }
 
-export function trackGenerateLead() {
-    sendEvent("generate_lead")
+export function trackLead() {
+    sendEvent("track", "Lead")
 }
-
-// Temporary compatibility with the existing main.tsx.
-// This function intentionally sends no WhatsApp event.
-export function trackWhatsAppClick(
-    _buttonLocation: WhatsAppButtonLocation
-) {}
