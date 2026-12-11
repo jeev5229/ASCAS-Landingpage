@@ -1,9 +1,11 @@
+
 const pixelId = "1874532550388756"
 
-type MetaPixelFunction = ((...args: string[]) => void) & {
+type MetaPixelFunction = {
+    (...args: string[]): void
     callMethod?: (...args: string[]) => void
-    queue: string[][]
-    push: (...args: string[]) => void
+    queue: IArguments[]
+    push: MetaPixelFunction
     loaded: boolean
     version: string
 }
@@ -21,8 +23,13 @@ let pageViewSent = false
 export function initializeMetaPixel() {
     if (!initialized) {
         const pixel = function (...args: string[]) {
-            pixel.queue.push(args)
+            if (pixel.callMethod) {
+                pixel.callMethod.apply(pixel, args)
+            } else {
+                pixel.queue.push(arguments)
+            }
         } as MetaPixelFunction
+
         pixel.queue = []
         pixel.push = pixel
         pixel.loaded = true
@@ -35,7 +42,14 @@ export function initializeMetaPixel() {
         script.async = true
         script.src = "https://connect.facebook.net/en_US/fbevents.js"
         script.dataset.metaPixel = "true"
-        document.head.appendChild(script)
+
+        const firstScript = document.getElementsByTagName("script")[0]
+
+        if (firstScript?.parentNode) {
+            firstScript.parentNode.insertBefore(script, firstScript)
+        } else {
+            document.head.appendChild(script)
+        }
 
         pixel("init", pixelId)
         initialized = true
@@ -49,7 +63,10 @@ export function initializeMetaPixel() {
     return true
 }
 
-function sendEvent(command: "track" | "trackCustom", eventName: string) {
+function sendEvent(
+    command: "track" | "trackCustom",
+    eventName: string
+) {
     if (!initialized) return
     window.fbq?.(command, eventName)
 }
